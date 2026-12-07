@@ -1,0 +1,41 @@
+{
+  "jobs": [
+    {
+      "id": 700101,
+      "title": "Senior Backend Engineer",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/700101",
+      "location": {
+        "name": "Remote - US"
+      },
+      "first_published": "2026-12-01T14:30:00-05:00",
+      "updated_at": "2026-12-05T18:00:00-05:00",
+      "departments": [
+        {
+          "id": 10,
+          "name": "Engineering"
+        }
+      ],
+      "content": "<p>Build reliable distributed systems.</p>"
+    },
+    {
+      "id": 700202,
+      "title": "Data Infrastructure Engineer",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/700202",
+      "location": {
+        "name": "San Francisco, CA"
+      },
+      "first_published": "2026-12-03T10:00:00Z",
+      "updated_at": "2026-12-06T09:15:00Z",
+      "departments": [
+        {
+          "id": 11,
+          "name": "Data"
+        }
+      ],
+      "content": "<p>Own ingestion pipelines and storage reliability.</p>"
+    }
+  ],
+  "meta": {
+    "total": 2
+  }
+}

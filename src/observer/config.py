@@ -13,6 +13,7 @@ class ObserverConfig:
 
     data_dir: Path
     db_path: Path
+    sources_config_path: Path = Path("sources.json")
     log_level: str = "INFO"
 
     @classmethod
@@ -22,5 +23,11 @@ class ObserverConfig:
         data_dir = Path(source.get("OBSERVER_DATA_DIR", "data"))
         raw_db_path = source.get("OBSERVER_DB_PATH")
         db_path = Path(raw_db_path) if raw_db_path else data_dir / "observer.db"
+        sources_config_path = Path(source.get("OBSERVER_SOURCES_CONFIG", "sources.json"))
         log_level = source.get("OBSERVER_LOG_LEVEL", "INFO").upper()
-        return cls(data_dir=data_dir, db_path=db_path, log_level=log_level)
+        return cls(
+            data_dir=data_dir,
+            db_path=db_path,
+            sources_config_path=sources_config_path,
+            log_level=log_level,
+        )

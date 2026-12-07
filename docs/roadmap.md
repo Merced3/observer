@@ -15,7 +15,7 @@ Update this file as capabilities ship and link the completed session logs.
   - Scaffold Python package wired to `automation-harness`.
   - Define the source-neutral `Observation` contract, SQLite persistence, and idempotent deduplication.
 
-- [ ] **Session 02 — First Source Adapter (Direct Company Career Pages)**
+- [x] **Session 02 — First Source Adapter (Direct Company Career Pages)**
   ([`02-first-adapter-career-pages.md`](session-prompts/02-first-adapter-career-pages.md))
   - Define the pluggable source adapter interface so future sources (RSS, news, events, freelance, etc.) drop in cleanly.
   - Implement the first adapter for curated direct company career pages with provenance, retry-safe polling, and restart recovery.

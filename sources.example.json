@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "source_id": "stripe",
+      "adapter": "greenhouse",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "board_token": "stripe"
+      }
+    },
+    {
+      "source_id": "anthropic",
+      "adapter": "greenhouse",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "board_token": "anthropic"
+      }
+    }
+  ]
+}

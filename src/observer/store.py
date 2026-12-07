@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -71,7 +72,8 @@ class ObservationStore:
         self._db_path = str(db_path)
         if self._db_path != ":memory:":
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self._db_path)
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute("PRAGMA foreign_keys=ON;")
@@ -86,7 +88,8 @@ class ObservationStore:
 
     def close(self) -> None:
         """Close the underlying SQLite connection."""
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     def _upsert_in_tx(self, observation: Observation) -> IngestResult:
         dedupe_key = observation.dedupe_key
@@ -192,20 +195,21 @@ class ObservationStore:
 
     def upsert(self, observation: Observation) -> IngestResult:
         """Insert a new Observation or idempotently update an existing one."""
-        with self._conn:
+        with self._lock, self._conn:
             return self._upsert_in_tx(observation)
 
     def upsert_many(self, observations: Iterable[Observation]) -> list[IngestResult]:
         """Upsert multiple Observations atomically in a single transaction."""
-        with self._conn:
+        with self._lock, self._conn:
             return [self._upsert_in_tx(obs) for obs in observations]
 
     def get(self, observation_id: str) -> Observation | None:
         """Fetch a single Observation by its stable ID."""
-        row = self._conn.execute(
-            "SELECT * FROM observations WHERE id = ?",
-            (observation_id,),
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM observations WHERE id = ?",
+                (observation_id,),
+            ).fetchone()
         return _row_to_observation(row) if row is not None else None
 
     def list_recent(
@@ -227,10 +231,11 @@ class ObservationStore:
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(limit)
-        rows = self._conn.execute(
-            f"SELECT * FROM observations {where_sql} ORDER BY seq DESC LIMIT ?",
-            params,
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT * FROM observations {where_sql} ORDER BY seq DESC LIMIT ?",
+                params,
+            ).fetchall()
         return [_row_to_observation(row) for row in rows]
 
     def count(
@@ -250,9 +255,10 @@ class ObservationStore:
             params.append(source_id)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        row = self._conn.execute(
-            f"SELECT COUNT(*) AS cnt FROM observations {where_sql}",
-            params,
-        ).fetchone()
+        with self._lock:
+            row = self._conn.execute(
+                f"SELECT COUNT(*) AS cnt FROM observations {where_sql}",
+                params,
+            ).fetchone()
         assert row is not None
         return int(row["cnt"])
