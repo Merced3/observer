@@ -1,10 +1,31 @@
-.env
-sources.json
-notes.md
-venv/
+# Python
 __pycache__/
-seen_sources.json
-bookmark_sources.json
-old_code/
-observer_annotation/data_highlighted.json
-observer_annotation/training_data.json
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & secrets (never commit)
+.env
+*.env
+!.env.example
+
+# Runtime state, logs, and SQLite databases
+data/
+logs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

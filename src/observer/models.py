@@ -1,0 +1,160 @@
+"""Source-neutral Observation data model and deterministic identity helpers."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+
+def ensure_utc(dt: datetime) -> datetime:
+    """Normalize a datetime to timezone-aware UTC.
+
+    Naive datetimes are rejected to avoid silent local-time drift across
+    home PC and VPS deployments.
+    """
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        raise ValueError("datetime must be timezone-aware (UTC)")
+    return dt.astimezone(UTC)
+
+
+def compute_content_hash(raw_content: str) -> str:
+    """Return a stable SHA-256 hex digest of normalized raw content."""
+    normalized = raw_content.replace("\r\n", "\n").strip()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def build_dedupe_key(
+    source_type: str,
+    source_id: str,
+    *,
+    external_id: str | None,
+    content_hash: str,
+) -> str:
+    """Build a source-neutral deduplication key.
+
+    If the source provides an `external_id`, identity is anchored on
+    `(source_type, source_id, external_id)`. Otherwise, identity falls back
+    to `(source_type, source_id, content_hash)`.
+    """
+    clean_type = source_type.strip()
+    clean_source = source_id.strip()
+    if not clean_type:
+        raise ValueError("source_type must be non-empty")
+    if not clean_source:
+        raise ValueError("source_id must be non-empty")
+
+    clean_ext = external_id.strip() if external_id is not None else ""
+    if clean_ext:
+        return f"{clean_type}:{clean_source}:ext:{clean_ext}"
+    if not content_hash.strip():
+        raise ValueError("content_hash must be non-empty when external_id is absent")
+    return f"{clean_type}:{clean_source}:hash:{content_hash.strip()}"
+
+
+def compute_observation_id(dedupe_key: str) -> str:
+    """Derive a deterministic, stable Observation ID from its dedupe key."""
+    digest = hashlib.sha256(dedupe_key.encode("utf-8")).hexdigest()
+    return f"obs_{digest[:32]}"
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    """A source-neutral record of something Observer saw at a point in time.
+
+    Intentionally contains no domain-specific fields (no job, stock, or
+    relevance/scoring fields).
+    """
+
+    id: str
+    source_type: str
+    source_id: str
+    external_id: str | None
+    canonical_url: str | None
+    observed_at: datetime
+    published_at: datetime | None
+    title: str | None
+    raw_content: str
+    content_hash: str
+    provenance: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.source_type.strip():
+            raise ValueError("source_type must be non-empty")
+        if not self.source_id.strip():
+            raise ValueError("source_id must be non-empty")
+        if not self.id.strip():
+            raise ValueError("id must be non-empty")
+        if not self.content_hash.strip():
+            raise ValueError("content_hash must be non-empty")
+        object.__setattr__(self, "observed_at", ensure_utc(self.observed_at))
+        if self.published_at is not None:
+            object.__setattr__(self, "published_at", ensure_utc(self.published_at))
+
+    @property
+    def dedupe_key(self) -> str:
+        """Stable deduplication key for this observation."""
+        return build_dedupe_key(
+            self.source_type,
+            self.source_id,
+            external_id=self.external_id,
+            content_hash=self.content_hash,
+        )
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        source_type: str,
+        source_id: str,
+        raw_content: str,
+        external_id: str | None = None,
+        canonical_url: str | None = None,
+        observed_at: datetime | None = None,
+        published_at: datetime | None = None,
+        title: str | None = None,
+        provenance: dict[str, Any] | None = None,
+    ) -> Observation:
+        """Construct an Observation with deterministic `content_hash` and `id`."""
+        clean_type = source_type.strip()
+        clean_source = source_id.strip()
+        clean_ext = external_id.strip() if external_id and external_id.strip() else None
+        clean_url = canonical_url.strip() if canonical_url and canonical_url.strip() else None
+        clean_title = title.strip() if title and title.strip() else None
+
+        obs_time = ensure_utc(observed_at) if observed_at is not None else datetime.now(UTC)
+        pub_time = ensure_utc(published_at) if published_at is not None else None
+        content_hash = compute_content_hash(raw_content)
+        dedupe_key = build_dedupe_key(
+            clean_type,
+            clean_source,
+            external_id=clean_ext,
+            content_hash=content_hash,
+        )
+        obs_id = compute_observation_id(dedupe_key)
+
+        return cls(
+            id=obs_id,
+            source_type=clean_type,
+            source_id=clean_source,
+            external_id=clean_ext,
+            canonical_url=clean_url,
+            observed_at=obs_time,
+            published_at=pub_time,
+            title=clean_title,
+            raw_content=raw_content,
+            content_hash=content_hash,
+            provenance=dict(provenance) if provenance is not None else {},
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class IngestResult:
+    """Outcome of persisting an Observation into the store."""
+
+    observation: Observation
+    created: bool
+    first_observed_at: datetime
+    last_observed_at: datetime
+    seen_count: int
