@@ -287,10 +287,18 @@ def build_harness(
     poller: ObservationPoller,
     *,
     name: str = "observer",
-    run_immediately: bool = True,
+    run_immediately: bool | None = None,
 ) -> Harness:
     """Create an automation-harness `Harness` wired with all enabled poll jobs."""
-    harness_config = HarnessConfig(data_dir=config.data_dir)
+    harness_config = HarnessConfig(
+        data_dir=config.data_dir,
+        node_id=config.node_id,
+        database_url=config.harness_database_url,
+        lock_lease_seconds=config.harness_lock_lease_seconds,
+    )
     harness = Harness(harness_config, name=name)
-    poller.register_with_harness(harness, run_immediately=run_immediately)
+    effective_run_immediately = (
+        config.run_immediately if run_immediately is None else run_immediately
+    )
+    poller.register_with_harness(harness, run_immediately=effective_run_immediately)
     return harness

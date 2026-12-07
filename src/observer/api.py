@@ -19,7 +19,10 @@ def _parse_since_param(value: str) -> datetime:
     """Parse an ISO-8601 UTC timestamp query parameter."""
     normalized = value.strip()
     if not normalized:
-        raise HTTPException(status_code=400, detail="'since' must be a non-empty ISO-8601 timestamp")
+        raise HTTPException(
+            status_code=400,
+            detail="'since' must be a non-empty ISO-8601 timestamp",
+        )
     try:
         dt = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
     except ValueError as exc:

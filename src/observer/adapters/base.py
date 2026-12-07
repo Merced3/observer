@@ -39,7 +39,12 @@ class SourceConfig:
             raise ValueError("poll_interval_s must be positive")
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SourceConfig:
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        *,
+        default_poll_interval_s: float = 900.0,
+    ) -> SourceConfig:
         """Build a SourceConfig from a JSON/dict entry."""
         settings = data.get("settings")
         if settings is None:
@@ -49,13 +54,17 @@ class SourceConfig:
         return cls(
             source_id=str(data["source_id"]).strip(),
             adapter=str(data["adapter"]).strip(),
-            poll_interval_s=float(data.get("poll_interval_s", 900.0)),
+            poll_interval_s=float(data.get("poll_interval_s", default_poll_interval_s)),
             enabled=bool(data.get("enabled", True)),
             settings=dict(settings),
         )
 
 
-def load_sources_config(path: str | Path) -> list[SourceConfig]:
+def load_sources_config(
+    path: str | Path,
+    *,
+    default_poll_interval_s: float = 900.0,
+) -> list[SourceConfig]:
     """Load a list of SourceConfig entries from a local JSON file."""
     config_path = Path(path)
     raw = json.loads(config_path.read_text(encoding="utf-8"))
@@ -67,7 +76,10 @@ def load_sources_config(path: str | Path) -> list[SourceConfig]:
         raise ValueError("sources config must be a JSON object with 'sources' or a JSON list")
     if not isinstance(items, list):
         raise ValueError("'sources' must be a list")
-    return [SourceConfig.from_dict(item) for item in items]
+    return [
+        SourceConfig.from_dict(item, default_poll_interval_s=default_poll_interval_s)
+        for item in items
+    ]
 
 
 @runtime_checkable

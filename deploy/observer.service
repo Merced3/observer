@@ -1,0 +1,27 @@
+[Unit]
+Description=Observer — neutral external-source ingestion service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust User/Group, WorkingDirectory, EnvironmentFile, and ExecStart to match
+# your VPS install directory (e.g. /opt/observer).
+User=observer
+Group=observer
+WorkingDirectory=/opt/observer
+EnvironmentFile=/opt/observer/.env
+ExecStart=/opt/observer/.venv/bin/python -m observer
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Structured JSON logs emitted by automation-harness go to journald,
+# which handles log rotation automatically.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=observer
+
+[Install]
+WantedBy=multi-user.target
