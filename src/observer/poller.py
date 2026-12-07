@@ -79,6 +79,19 @@ class ObservationPoller:
     def sources(self) -> tuple[SourceConfig, ...]:
         return tuple(self._sources)
 
+    def _finalize(self, result: PollResult) -> PollResult:
+        self._store.record_poll_health(
+            source_id=result.source_id,
+            adapter=result.adapter,
+            ok=result.ok,
+            polled_at=result.polled_at,
+            fetched=result.fetched,
+            created=result.created,
+            updated=result.updated,
+            error=result.error,
+        )
+        return result
+
     def poll_source(
         self,
         source: SourceConfig,
@@ -96,16 +109,18 @@ class ObservationPoller:
             adapter = self._registry.resolve(source)
         except KeyError as exc:
             logger.error("Unknown adapter for source %s: %s", source.source_id, exc)
-            return PollResult(
-                source_id=source.source_id,
-                adapter=source.adapter,
-                ok=False,
-                fetched=0,
-                created=0,
-                updated=0,
-                attempts=1,
-                polled_at=polled_at,
-                error=str(exc),
+            return self._finalize(
+                PollResult(
+                    source_id=source.source_id,
+                    adapter=source.adapter,
+                    ok=False,
+                    fetched=0,
+                    created=0,
+                    updated=0,
+                    attempts=1,
+                    polled_at=polled_at,
+                    error=str(exc),
+                )
             )
 
         max_attempts = self._max_retries + 1
@@ -125,15 +140,17 @@ class ObservationPoller:
                     created,
                     updated,
                 )
-                return PollResult(
-                    source_id=source.source_id,
-                    adapter=source.adapter,
-                    ok=True,
-                    fetched=len(observations),
-                    created=created,
-                    updated=updated,
-                    attempts=attempt,
-                    polled_at=polled_at,
+                return self._finalize(
+                    PollResult(
+                        source_id=source.source_id,
+                        adapter=source.adapter,
+                        ok=True,
+                        fetched=len(observations),
+                        created=created,
+                        updated=updated,
+                        attempts=attempt,
+                        polled_at=polled_at,
+                    )
                 )
             except TransientAdapterError as exc:
                 last_error = str(exc)
@@ -149,42 +166,48 @@ class ObservationPoller:
             except AdapterError as exc:
                 last_error = str(exc)
                 logger.error("Adapter error polling %s: %s", source.source_id, exc)
-                return PollResult(
-                    source_id=source.source_id,
-                    adapter=source.adapter,
-                    ok=False,
-                    fetched=0,
-                    created=0,
-                    updated=0,
-                    attempts=attempt,
-                    polled_at=polled_at,
-                    error=last_error,
+                return self._finalize(
+                    PollResult(
+                        source_id=source.source_id,
+                        adapter=source.adapter,
+                        ok=False,
+                        fetched=0,
+                        created=0,
+                        updated=0,
+                        attempts=attempt,
+                        polled_at=polled_at,
+                        error=last_error,
+                    )
                 )
             except Exception as exc:  # noqa: BLE001 — isolate unexpected adapter failures
                 last_error = f"{type(exc).__name__}: {exc}"
                 logger.exception("Unexpected error polling %s", source.source_id)
-                return PollResult(
-                    source_id=source.source_id,
-                    adapter=source.adapter,
-                    ok=False,
-                    fetched=0,
-                    created=0,
-                    updated=0,
-                    attempts=attempt,
-                    polled_at=polled_at,
-                    error=last_error,
+                return self._finalize(
+                    PollResult(
+                        source_id=source.source_id,
+                        adapter=source.adapter,
+                        ok=False,
+                        fetched=0,
+                        created=0,
+                        updated=0,
+                        attempts=attempt,
+                        polled_at=polled_at,
+                        error=last_error,
+                    )
                 )
 
-        return PollResult(
-            source_id=source.source_id,
-            adapter=source.adapter,
-            ok=False,
-            fetched=0,
-            created=0,
-            updated=0,
-            attempts=max_attempts,
-            polled_at=polled_at,
-            error=last_error,
+        return self._finalize(
+            PollResult(
+                source_id=source.source_id,
+                adapter=source.adapter,
+                ok=False,
+                fetched=0,
+                created=0,
+                updated=0,
+                attempts=max_attempts,
+                polled_at=polled_at,
+                error=last_error,
+            )
         )
 
     def poll_all(self, *, now: datetime | None = None) -> list[PollResult]:
@@ -228,7 +251,35 @@ class ObservationPoller:
                 run_immediately=run_immediately,
             )
             registered.append(job_name)
+
+        harness.add_health_check(
+            "sources",
+            lambda: all(h.healthy for h in self._store.list_source_health()),
+        )
         return registered
+
+
+def build_status_snapshot(
+    store: ObservationStore,
+    *,
+    harness: Harness | None = None,
+) -> dict[str, object]:
+    """Build an operational status snapshot combining source health and harness status."""
+    source_health = store.list_source_health()
+    sources_ok = all(h.healthy for h in source_health)
+    harness_status = harness.status() if harness is not None else None
+    harness_ok = bool(harness_status["healthy"]) if harness_status is not None else True
+    overall_ok = sources_ok and harness_ok
+
+    snapshot: dict[str, object] = {
+        "status": "ok" if overall_ok else "degraded",
+        "healthy": overall_ok,
+        "total_observations": store.count(),
+        "sources": {h.source_id: h.to_dict() for h in source_health},
+    }
+    if harness_status is not None:
+        snapshot["harness"] = harness_status
+    return snapshot
 
 
 def build_harness(

@@ -21,7 +21,7 @@ Update this file as capabilities ship and link the completed session logs.
   - Implement the first adapter for curated direct company career pages with provenance, retry-safe polling, and restart recovery.
   - Prove offline with fixture-based tests and a bounded live smoke check.
 
-- [ ] **Session 03 — Consumption Boundary & Source Health**
+- [x] **Session 03 — Consumption Boundary & Source Health**
   ([`03-consumption-boundary-and-health.md`](session-prompts/03-consumption-boundary-and-health.md))
   - Expose the smallest practical consumption boundary (cursor/pull API) for downstream consumers like `opportunity-runner`.
   - Add source health tracking, failure backoff, and status snapshots.

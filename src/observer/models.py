@@ -158,3 +158,101 @@ class IngestResult:
     first_observed_at: datetime
     last_observed_at: datetime
     seen_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class SequencedObservation:
+    """An Observation paired with its monotonic store sequence number (`seq`)."""
+
+    seq: int
+    observation: Observation
+
+    def to_dict(self) -> dict[str, Any]:
+        obs = self.observation
+        return {
+            "seq": self.seq,
+            "id": obs.id,
+            "source_type": obs.source_type,
+            "source_id": obs.source_id,
+            "external_id": obs.external_id,
+            "canonical_url": obs.canonical_url,
+            "observed_at": obs.observed_at.astimezone(UTC).isoformat(),
+            "published_at": (
+                obs.published_at.astimezone(UTC).isoformat()
+                if obs.published_at is not None
+                else None
+            ),
+            "title": obs.title,
+            "raw_content": obs.raw_content,
+            "content_hash": obs.content_hash,
+            "provenance": obs.provenance,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ObservationPage:
+    """A single ordered page of Observations for cursor-based consumption."""
+
+    items: tuple[SequencedObservation, ...]
+    next_cursor: int | None
+    has_more: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "items": [item.to_dict() for item in self.items],
+            "next_cursor": self.next_cursor,
+            "has_more": self.has_more,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SourceHealth:
+    """Persisted health and ingestion metrics for a single configured source."""
+
+    source_id: str
+    adapter: str
+    last_poll_at: datetime | None
+    last_success_at: datetime | None
+    last_error_at: datetime | None
+    last_error: str | None
+    consecutive_failures: int
+    total_polls: int
+    total_failures: int
+    last_fetched: int
+    last_created: int
+    last_updated: int
+    total_items_created: int
+
+    @property
+    def healthy(self) -> bool:
+        return self.consecutive_failures == 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_id": self.source_id,
+            "adapter": self.adapter,
+            "healthy": self.healthy,
+            "last_poll_at": (
+                self.last_poll_at.astimezone(UTC).isoformat()
+                if self.last_poll_at is not None
+                else None
+            ),
+            "last_success_at": (
+                self.last_success_at.astimezone(UTC).isoformat()
+                if self.last_success_at is not None
+                else None
+            ),
+            "last_error_at": (
+                self.last_error_at.astimezone(UTC).isoformat()
+                if self.last_error_at is not None
+                else None
+            ),
+            "last_error": self.last_error,
+            "consecutive_failures": self.consecutive_failures,
+            "total_polls": self.total_polls,
+            "total_failures": self.total_failures,
+            "last_fetched": self.last_fetched,
+            "last_created": self.last_created,
+            "last_updated": self.last_updated,
+            "total_items_created": self.total_items_created,
+        }

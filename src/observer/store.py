@@ -9,7 +9,14 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from observer.models import IngestResult, Observation
+from observer.models import (
+    IngestResult,
+    Observation,
+    ObservationPage,
+    SequencedObservation,
+    SourceHealth,
+    ensure_utc,
+)
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS observations (
@@ -38,6 +45,22 @@ CREATE INDEX IF NOT EXISTS idx_observations_observed_at
 
 CREATE INDEX IF NOT EXISTS idx_observations_content_hash
     ON observations (content_hash);
+
+CREATE TABLE IF NOT EXISTS source_health (
+    source_id TEXT PRIMARY KEY,
+    adapter TEXT NOT NULL,
+    last_poll_at TEXT,
+    last_success_at TEXT,
+    last_error_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    total_polls INTEGER NOT NULL DEFAULT 0,
+    total_failures INTEGER NOT NULL DEFAULT 0,
+    last_fetched INTEGER NOT NULL DEFAULT 0,
+    last_created INTEGER NOT NULL DEFAULT 0,
+    last_updated INTEGER NOT NULL DEFAULT 0,
+    total_items_created INTEGER NOT NULL DEFAULT 0
+);
 """
 
 
@@ -62,6 +85,35 @@ def _row_to_observation(row: sqlite3.Row) -> Observation:
         raw_content=row["raw_content"],
         content_hash=row["content_hash"],
         provenance=json.loads(row["provenance_json"]),
+    )
+
+
+def _row_to_sequenced(row: sqlite3.Row) -> SequencedObservation:
+    return SequencedObservation(
+        seq=int(row["seq"]),
+        observation=_row_to_observation(row),
+    )
+
+
+def _row_to_source_health(row: sqlite3.Row) -> SourceHealth:
+    return SourceHealth(
+        source_id=row["source_id"],
+        adapter=row["adapter"],
+        last_poll_at=_parse_dt(row["last_poll_at"]) if row["last_poll_at"] is not None else None,
+        last_success_at=(
+            _parse_dt(row["last_success_at"]) if row["last_success_at"] is not None else None
+        ),
+        last_error_at=(
+            _parse_dt(row["last_error_at"]) if row["last_error_at"] is not None else None
+        ),
+        last_error=row["last_error"],
+        consecutive_failures=int(row["consecutive_failures"]),
+        total_polls=int(row["total_polls"]),
+        total_failures=int(row["total_failures"]),
+        last_fetched=int(row["last_fetched"]),
+        last_created=int(row["last_created"]),
+        last_updated=int(row["last_updated"]),
+        total_items_created=int(row["total_items_created"]),
     )
 
 
@@ -211,6 +263,191 @@ class ObservationStore:
                 (observation_id,),
             ).fetchone()
         return _row_to_observation(row) if row is not None else None
+
+    def get_sequenced(self, observation_id: str) -> SequencedObservation | None:
+        """Fetch a single Observation with its sequence number by stable ID."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM observations WHERE id = ?",
+                (observation_id,),
+            ).fetchone()
+        return _row_to_sequenced(row) if row is not None else None
+
+    def fetch_after(
+        self,
+        *,
+        after_seq: int | None = None,
+        since: datetime | None = None,
+        source_type: str | None = None,
+        source_id: str | None = None,
+        limit: int = 50,
+    ) -> ObservationPage:
+        """Read-only, strictly ordered cursor/timestamp pull for downstream consumers.
+
+        Returns observations ordered by `seq ASC` without mutating store state.
+        """
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
+        if after_seq is not None and after_seq < 0:
+            raise ValueError("after_seq must be >= 0")
+
+        clauses: list[str] = []
+        params: list[object] = []
+
+        if after_seq is not None:
+            clauses.append("seq > ?")
+            params.append(after_seq)
+        if since is not None:
+            clauses.append("observed_at >= ?")
+            params.append(_format_dt(ensure_utc(since)))
+        if source_type is not None:
+            clauses.append("source_type = ?")
+            params.append(source_type)
+        if source_id is not None:
+            clauses.append("source_id = ?")
+            params.append(source_id)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit + 1)
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT * FROM observations {where_sql} ORDER BY seq ASC LIMIT ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        items = tuple(_row_to_sequenced(row) for row in page_rows)
+        next_cursor = items[-1].seq if items else after_seq
+        return ObservationPage(items=items, next_cursor=next_cursor, has_more=has_more)
+
+    def record_poll_health(
+        self,
+        *,
+        source_id: str,
+        adapter: str,
+        ok: bool,
+        polled_at: datetime,
+        fetched: int,
+        created: int,
+        updated: int,
+        error: str | None = None,
+    ) -> SourceHealth:
+        """Persist per-source health metrics after a poll attempt."""
+        polled_iso = _format_dt(ensure_utc(polled_at))
+        with self._lock, self._conn:
+            existing = self._conn.execute(
+                "SELECT * FROM source_health WHERE source_id = ?",
+                (source_id,),
+            ).fetchone()
+
+            if existing is None:
+                last_success_at = polled_iso if ok else None
+                last_error_at = None if ok else polled_iso
+                last_error = None if ok else error
+                consecutive_failures = 0 if ok else 1
+                total_polls = 1
+                total_failures = 0 if ok else 1
+                total_items_created = created if ok else 0
+                self._conn.execute(
+                    """
+                    INSERT INTO source_health (
+                        source_id,
+                        adapter,
+                        last_poll_at,
+                        last_success_at,
+                        last_error_at,
+                        last_error,
+                        consecutive_failures,
+                        total_polls,
+                        total_failures,
+                        last_fetched,
+                        last_created,
+                        last_updated,
+                        total_items_created
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        source_id,
+                        adapter,
+                        polled_iso,
+                        last_success_at,
+                        last_error_at,
+                        last_error,
+                        consecutive_failures,
+                        total_polls,
+                        total_failures,
+                        fetched,
+                        created,
+                        updated,
+                        total_items_created,
+                    ),
+                )
+            else:
+                last_success_at = polled_iso if ok else existing["last_success_at"]
+                last_error_at = existing["last_error_at"] if ok else polled_iso
+                last_error = existing["last_error"] if ok else error
+                consecutive_failures = 0 if ok else int(existing["consecutive_failures"]) + 1
+                total_polls = int(existing["total_polls"]) + 1
+                total_failures = int(existing["total_failures"]) + (0 if ok else 1)
+                total_items_created = int(existing["total_items_created"]) + (created if ok else 0)
+                self._conn.execute(
+                    """
+                    UPDATE source_health
+                    SET adapter = ?,
+                        last_poll_at = ?,
+                        last_success_at = ?,
+                        last_error_at = ?,
+                        last_error = ?,
+                        consecutive_failures = ?,
+                        total_polls = ?,
+                        total_failures = ?,
+                        last_fetched = ?,
+                        last_created = ?,
+                        last_updated = ?,
+                        total_items_created = ?
+                    WHERE source_id = ?
+                    """,
+                    (
+                        adapter,
+                        polled_iso,
+                        last_success_at,
+                        last_error_at,
+                        last_error,
+                        consecutive_failures,
+                        total_polls,
+                        total_failures,
+                        fetched,
+                        created,
+                        updated,
+                        total_items_created,
+                        source_id,
+                    ),
+                )
+
+            row = self._conn.execute(
+                "SELECT * FROM source_health WHERE source_id = ?",
+                (source_id,),
+            ).fetchone()
+            assert row is not None
+            return _row_to_source_health(row)
+
+    def get_source_health(self, source_id: str) -> SourceHealth | None:
+        """Fetch persisted health metrics for a single source."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM source_health WHERE source_id = ?",
+                (source_id,),
+            ).fetchone()
+        return _row_to_source_health(row) if row is not None else None
+
+    def list_source_health(self) -> list[SourceHealth]:
+        """Return persisted health metrics for all known sources, ordered by source_id."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM source_health ORDER BY source_id ASC"
+            ).fetchall()
+        return [_row_to_source_health(row) for row in rows]
 
     def list_recent(
         self,
