@@ -28,7 +28,7 @@ Update this file as capabilities ship and link the completed session logs.
 
 ## Phase 2: Always-On Operation (VPS)
 
-- [ ] **Session 04 — VPS Runtime & Multi-Consumer Readiness**
+- [x] **Session 04 — VPS Runtime & Multi-Consumer Readiness**
   ([`04-vps-runtime-and-multi-consumer.md`](session-prompts/04-vps-runtime-and-multi-consumer.md))
   - Deploy long-running operation on the `opportunity-runner` VPS via `automation-harness` (systemd/Docker).
   - Verify restart recovery, clean shutdown, and neutral multi-consumer API access (not gated to `opportunity-runner`).

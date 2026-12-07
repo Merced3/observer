@@ -1,7 +1,7 @@
 # Session: 04 — VPS Runtime & Multi-Consumer Readiness
 
 **Date:** 2026-12-07  
-**Status:** `in-progress`
+**Status:** `completed`
 
 ## Original Prompt (DO NOT EDIT — preserved for auditability)
 
@@ -44,4 +44,7 @@
 - `python -m pytest tests/test_runtime_vps_readiness.py -v` — 2 passed.
 - `ruff check src tests` — All checks passed!
 - `git diff --check` — clean.
-- Live VPS restart-recovery verification — pending user step. 
+- Live VPS restart-recovery verification — **PASSED** on `automations-opportunity-runner` (`ops` user `systemd --user` service, `/opt/automations/observer`):
+  - Initial start (PID `11633`) polled `anthropic` (675 items) and `stripe` (744 items) -> `1419` total observations, `status: "ok"`, `healthy: true`.
+  - `systemctl --user restart observer` cleanly handled `SIGTERM` (`received signal 15; shutting down`, `Application shutdown complete`, `harness 'observer' stopped`) and restarted (PID `11644` -> `11658`) with all `1419` observations, `source_health`, and `next_run_at` schedules preserved without duplicate polling.
+  - Note: `loginctl show-user ops -p Linger` reported `Linger=no`; enabling linger (`loginctl enable-linger ops`) is recommended so user services persist after SSH logout.
