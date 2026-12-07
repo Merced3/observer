@@ -5,7 +5,7 @@ external information. Observer watches external sources, normalizes what it
 sees into a source-neutral `Observation` contract, persists it with provenance,
 and exposes it to downstream consumers (such as `opportunity-runner`).
 
-Read `README.md`, `docs/roadmap.md`, and any active doc in
+Read `README.md`, `docs/owner-notes.md` (human-maintained notes), `docs/roadmap.md`, and any active doc in
 `docs/session-prompts/` before planning changes.
 
 ## Approval boundary

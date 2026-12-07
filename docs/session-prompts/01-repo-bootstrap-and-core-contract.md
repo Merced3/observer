@@ -23,7 +23,7 @@
 
 ### Status & What Changed
 - Connected `projects/observer` to `https://github.com/Merced3/observer.git` (renamed from `observer-bot`) as a standalone git repo.
-- Tagged the legacy Discord-bot prototype (`880abf4`) as `legacy/v1.4-discord-bot` and pushed the tag to GitHub, then prepared a clean-slate architectural reboot on `main` preserving `README.md`, `README-wrote-by-human.md`, `AGENTS.md`, and `docs/`.
+- Tagged the legacy Discord-bot prototype (`880abf4`) as `legacy/v1.4-discord-bot` and pushed the tag to GitHub, then prepared a clean-slate architectural reboot on `main` preserving `README.md`, `docs/owner-notes.md` (originally `README-wrote-by-human.md`), `AGENTS.md`, and `docs/`.
 - Scaffolded the Python package (`pyproject.toml`, `.gitignore`, `.env.example`, `src/observer/`, `tests/`) wired to the sibling `automation-harness` package.
 - Implemented the source-neutral `Observation` contract (`src/observer/models.py`), env-driven config (`src/observer/config.py`), and SQLite persistence (`src/observer/store.py`) with deterministic identity, deduplication, provenance, and idempotent upsert behavior.
 - Added offline unit tests (`tests/test_core_contract.py`) proving deterministic identity, UTC enforcement, deduplication, and idempotent persistence across simulated restarts.
