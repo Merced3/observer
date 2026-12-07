@@ -26,12 +26,12 @@ Update this file as capabilities ship and link the completed session logs.
   - Expose the smallest practical consumption boundary (cursor/pull API) for downstream consumers like `opportunity-runner`.
   - Add source health tracking, failure backoff, and status snapshots.
 
-## Phase 2: Always-On Operation (Home PC -> VPS)
+## Phase 2: Always-On Operation (VPS)
 
-- [ ] **Session 04 — Home PC Runtime & VPS Portability**
-  ([`04-home-pc-runtime-and-vps-portability.md`](session-prompts/04-home-pc-runtime-and-vps-portability.md))
-  - Configure long-running operation on the home PC via `automation-harness`.
-  - Verify restart recovery, clean shutdown, and portable env/storage layout for future VPS migration.
+- [ ] **Session 04 — VPS Runtime & Multi-Consumer Readiness**
+  ([`04-vps-runtime-and-multi-consumer.md`](session-prompts/04-vps-runtime-and-multi-consumer.md))
+  - Deploy long-running operation on the `opportunity-runner` VPS via `automation-harness` (systemd/Docker).
+  - Verify restart recovery, clean shutdown, and neutral multi-consumer API access (not gated to `opportunity-runner`).
 
 ## Future / Deferred (only after Phase 1–2 prove value)
 
