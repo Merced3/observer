@@ -1,8 +1,8 @@
 # Observer Roadmap
 
 This roadmap tracks the milestones to take **observer** from design-only to a
-reliable, source-agnostic ingestion service running on the home PC (and ready
-to move to a shared or dedicated VPS later).
+reliable, source-agnostic ingestion service running always-on on a VPS
+(co-located with `opportunity-runner` as a shared, neutral service).
 
 Each milestone maps to a dedicated session prompt in `docs/session-prompts/`.
 Update this file as capabilities ship and link the completed session logs.
