@@ -11,7 +11,7 @@ Update this file as capabilities ship and link the completed session logs.
 
 - [x] **Session 01 — Repo Bootstrap & Core Contract**
   ([`01-repo-bootstrap-and-core-contract.md`](session-prompts/01-repo-bootstrap-and-core-contract.md))
-  - Connect `projects/observer` to `Merced3/observer-bot` (clean architectural reboot while keeping repo continuity).
+  - Connect `projects/observer` to `Merced3/observer` (formerly `observer-bot`, clean architectural reboot while keeping repo continuity).
   - Scaffold Python package wired to `automation-harness`.
   - Define the source-neutral `Observation` contract, SQLite persistence, and idempotent deduplication.
 

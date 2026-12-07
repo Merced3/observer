@@ -42,7 +42,7 @@ This follows the repository-wide rule that shared machinery moves information bu
 
 ## Existing prototype
 
-The previous implementation is [`Merced3/observer-bot`](https://github.com/Merced3/observer-bot). Its useful source-fetching ideas and history should be retained where practical, but its architecture is not a constraint.
+The previous implementation lived at `Merced3/observer-bot` (now renamed to [`Merced3/observer`](https://github.com/Merced3/observer), with the legacy prototype preserved at tag `legacy/v1.4-discord-bot`). Its useful source-fetching ideas and history are retained in git history, but its architecture is not a constraint.
 
 The new implementation should use:
 
