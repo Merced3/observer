@@ -177,7 +177,7 @@ def test_get_single_observation_and_error_states() -> None:
 
 
 class _ToggleAdapter:
-    adapter_name = "toggle"
+    adapter_type = "toggle"
 
     def __init__(self) -> None:
         self.should_fail = False
@@ -187,7 +187,7 @@ class _ToggleAdapter:
             raise AdapterError("simulated upstream failure")
         return [
             Observation.create(
-                source_type=source.source_type,
+                source_type="custom",
                 source_id=source.source_id,
                 external_id="item-1",
                 observed_at=now or datetime.now(UTC),
@@ -200,7 +200,6 @@ def test_source_health_tracking_persistence_and_harness_status(tmp_path: Path) -
     db_path = tmp_path / "observer.db"
     source = SourceConfig(
         source_id="toggle-src",
-        source_type="custom",
         adapter="toggle",
         poll_interval_s=60,
     )

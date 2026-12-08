@@ -202,10 +202,11 @@ def test_harness_restart_recovery_resumes_cleanly_without_duplicates(tmp_path: P
     config = ObserverConfig(data_dir=data_dir, db_path=data_dir / "observer.db")
     source = _acme_source(poll_interval_s=3600.0)
 
-    def _run_harness_briefly(harness: object) -> None:
+    def _run_harness_briefly(harness: object) -> dict | None:
         thread = threading.Thread(target=harness.run, daemon=True)  # type: ignore[attr-defined]
         thread.start()
         deadline = time.monotonic() + 5.0
+        last_poll = None
         while time.monotonic() < deadline:
             last_poll = harness.store.get_state("job.poll:acme.last_poll")  # type: ignore[attr-defined]
             if last_poll is not None:
@@ -214,6 +215,7 @@ def test_harness_restart_recovery_resumes_cleanly_without_duplicates(tmp_path: P
         harness.stop()  # type: ignore[attr-defined]
         thread.join(timeout=5.0)
         assert not thread.is_alive()
+        return last_poll
 
     # First process run
     registry1 = SourceRegistry()
@@ -221,8 +223,7 @@ def test_harness_restart_recovery_resumes_cleanly_without_duplicates(tmp_path: P
     with ObservationStore(config.db_path) as store1:
         poller1 = ObservationPoller(store1, registry1, [source], sleep_fn=lambda _: None)
         harness1 = build_harness(config, poller1, name="observer-test", run_immediately=True)
-        _run_harness_briefly(harness1)
-        last_poll_1 = harness1.store.get_state("job.poll:acme.last_poll")
+        last_poll_1 = _run_harness_briefly(harness1)
         assert last_poll_1 is not None
         assert last_poll_1["ok"] is True
         assert last_poll_1["created"] == 2
