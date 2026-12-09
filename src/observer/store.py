@@ -11,6 +11,7 @@ from pathlib import Path
 
 from observer.models import (
     IngestResult,
+    Location,
     Observation,
     ObservationPage,
     SequencedObservation,
@@ -31,6 +32,8 @@ CREATE TABLE IF NOT EXISTS observations (
     last_observed_at TEXT NOT NULL,
     published_at TEXT,
     title TEXT,
+    summary TEXT,
+    location_json TEXT,
     raw_content TEXT NOT NULL,
     content_hash TEXT NOT NULL,
     provenance_json TEXT NOT NULL,
@@ -73,6 +76,8 @@ def _parse_dt(value: str) -> datetime:
 
 
 def _row_to_observation(row: sqlite3.Row) -> Observation:
+    raw_location = row["location_json"]
+    location = Location.from_dict(json.loads(raw_location)) if raw_location else None
     return Observation(
         id=row["id"],
         source_type=row["source_type"],
@@ -82,6 +87,8 @@ def _row_to_observation(row: sqlite3.Row) -> Observation:
         observed_at=_parse_dt(row["observed_at"]),
         published_at=_parse_dt(row["published_at"]) if row["published_at"] is not None else None,
         title=row["title"],
+        summary=row["summary"],
+        location=location,
         raw_content=row["raw_content"],
         content_hash=row["content_hash"],
         provenance=json.loads(row["provenance_json"]),
@@ -130,7 +137,19 @@ class ObservationStore:
         self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute("PRAGMA foreign_keys=ON;")
         self._conn.executescript(_SCHEMA_SQL)
+        self._migrate_schema()
         self._conn.commit()
+
+    def _migrate_schema(self) -> None:
+        """Add nullable columns to pre-existing SQLite databases in-place."""
+        cols = {
+            row["name"]
+            for row in self._conn.execute("PRAGMA table_info(observations)").fetchall()
+        }
+        if "summary" not in cols:
+            self._conn.execute("ALTER TABLE observations ADD COLUMN summary TEXT")
+        if "location_json" not in cols:
+            self._conn.execute("ALTER TABLE observations ADD COLUMN location_json TEXT")
 
     def __enter__(self) -> ObservationStore:
         return self
@@ -150,6 +169,11 @@ class ObservationStore:
             _format_dt(observation.published_at) if observation.published_at is not None else None
         )
         provenance_json = json.dumps(observation.provenance, sort_keys=True)
+        location_json = (
+            json.dumps(observation.location.to_dict(), sort_keys=True)
+            if observation.location is not None
+            else None
+        )
 
         existing = self._conn.execute(
             """
@@ -172,11 +196,13 @@ class ObservationStore:
                     last_observed_at,
                     published_at,
                     title,
+                    summary,
+                    location_json,
                     raw_content,
                     content_hash,
                     provenance_json,
                     seen_count
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                 """,
                 (
                     observation.id,
@@ -189,6 +215,8 @@ class ObservationStore:
                     obs_at_iso,
                     pub_at_iso,
                     observation.title,
+                    observation.summary,
+                    location_json,
                     observation.raw_content,
                     observation.content_hash,
                     provenance_json,
@@ -214,6 +242,8 @@ class ObservationStore:
                 canonical_url = COALESCE(?, canonical_url),
                 published_at = COALESCE(?, published_at),
                 title = COALESCE(?, title),
+                summary = COALESCE(?, summary),
+                location_json = COALESCE(?, location_json),
                 raw_content = ?,
                 content_hash = ?,
                 provenance_json = ?
@@ -225,6 +255,8 @@ class ObservationStore:
                 observation.canonical_url,
                 pub_at_iso,
                 observation.title,
+                observation.summary,
+                location_json,
                 observation.raw_content,
                 observation.content_hash,
                 provenance_json,

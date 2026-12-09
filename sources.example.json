@@ -1,10 +1,101 @@
 {
   "sources": [
     {
+      "source_id": "hn_ask",
+      "adapter": "hackernews",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "tags": "ask_hn",
+        "limit": 30,
+        "source_type": "community_post"
+      }
+    },
+    {
+      "source_id": "hn_show",
+      "adapter": "hackernews",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "tags": "show_hn",
+        "limit": 30,
+        "source_type": "community_post"
+      }
+    },
+    {
+      "source_id": "sanantonio_community",
+      "adapter": "rss",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "feed_url": "https://www.reddit.com/r/sanantonio/new/.rss",
+        "source_type": "community_post",
+        "max_items": 25,
+        "default_location": {
+          "city": "San Antonio",
+          "state": "TX",
+          "country": "US"
+        }
+      }
+    },
+    {
+      "source_id": "smallbusiness_community",
+      "adapter": "rss",
+      "poll_interval_s": 1800,
+      "enabled": true,
+      "settings": {
+        "feed_url": "https://www.reddit.com/r/smallbusiness/new/.rss",
+        "source_type": "community_post",
+        "max_items": 25
+      }
+    },
+    {
+      "source_id": "sanantonio_classifieds_gigs",
+      "adapter": "rss",
+      "poll_interval_s": 3600,
+      "enabled": false,
+      "settings": {
+        "feed_url": "https://sanantonio.craigslist.org/search/ggg?format=rss",
+        "source_type": "listing",
+        "max_items": 25,
+        "default_location": {
+          "city": "San Antonio",
+          "state": "TX",
+          "country": "US"
+        }
+      }
+    },
+    {
+      "source_id": "local_events_example",
+      "adapter": "rss",
+      "poll_interval_s": 3600,
+      "enabled": false,
+      "settings": {
+        "feed_url": "https://example.org/events.rss",
+        "source_type": "event",
+        "default_location": {
+          "city": "San Antonio",
+          "state": "TX",
+          "country": "US",
+          "work_mode": "onsite"
+        }
+      }
+    },
+    {
+      "source_id": "local_contracts_json_example",
+      "adapter": "json_feed",
+      "poll_interval_s": 3600,
+      "enabled": false,
+      "settings": {
+        "feed_url": "https://example.org/contracts/feed.json",
+        "source_type": "contract_feed"
+      }
+    },
+    {
       "source_id": "stripe",
       "adapter": "greenhouse",
       "poll_interval_s": 1800,
-      "enabled": true,
+      "enabled": false,
       "settings": {
         "board_token": "stripe"
       }
@@ -13,7 +104,7 @@
       "source_id": "anthropic",
       "adapter": "greenhouse",
       "poll_interval_s": 1800,
-      "enabled": true,
+      "enabled": false,
       "settings": {
         "board_token": "anthropic"
       }

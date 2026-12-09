@@ -42,8 +42,8 @@ def _acme_source(poll_interval_s: float = 60.0) -> SourceConfig:
 
 
 def test_source_registry_accepts_pluggable_custom_adapter() -> None:
-    class DummyRssAdapter:
-        adapter_type = "rss"
+    class DummyCustomAdapter:
+        adapter_type = "custom_feed"
 
         def fetch(
             self,
@@ -53,7 +53,7 @@ def test_source_registry_accepts_pluggable_custom_adapter() -> None:
         ) -> list[Observation]:
             return [
                 Observation.create(
-                    source_type="rss",
+                    source_type="custom_feed",
                     source_id=source.source_id,
                     external_id="entry-1",
                     raw_content="hello",
@@ -62,12 +62,13 @@ def test_source_registry_accepts_pluggable_custom_adapter() -> None:
             ]
 
     registry = build_default_registry(fetcher=lambda url, timeout: _fixture_bytes())
-    custom = DummyRssAdapter()
+    custom = DummyCustomAdapter()
     assert isinstance(custom, SourceAdapter)
     registry.register(custom)
 
-    assert registry.registered_types() == ("greenhouse", "rss")
-    resolved = registry.resolve(SourceConfig(source_id="feed", adapter="rss"))
+    assert "custom_feed" in registry.registered_types()
+    assert "greenhouse" in registry.registered_types()
+    resolved = registry.resolve(SourceConfig(source_id="feed", adapter="custom_feed"))
     assert resolved is custom
 
 

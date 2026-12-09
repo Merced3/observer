@@ -3,58 +3,31 @@
 from __future__ import annotations
 
 import json
-import urllib.error
-import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from observer.adapters.base import AdapterError, SourceConfig, TransientAdapterError
+from observer.adapters.base import AdapterError, SourceConfig
+from observer.adapters.http import (
+    DEFAULT_USER_AGENT,
+    HttpFetcher,
+    default_http_fetch,
+    parse_optional_datetime,
+)
 from observer.models import Observation, ensure_utc
+from observer.text import clean_html_text, parse_location
 
-HttpFetcher = Callable[[str, float], bytes]
-
-DEFAULT_USER_AGENT = "observer/0.1 (+https://github.com/Merced3/observer)"
 GREENHOUSE_BOARD_URL_TEMPLATE = (
     "https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true"
 )
-_TRANSIENT_HTTP_CODES = {408, 425, 429, 500, 502, 503, 504}
 
-
-def default_http_fetch(url: str, timeout_s: float = 15.0) -> bytes:
-    """Fetch raw bytes over HTTP(S) using stdlib urllib with polite headers."""
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": DEFAULT_USER_AGENT,
-            "Accept": "application/json",
-        },
-        method="GET",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            return bytes(resp.read())
-    except urllib.error.HTTPError as exc:
-        if exc.code in _TRANSIENT_HTTP_CODES:
-            raise TransientAdapterError(f"HTTP {exc.code} fetching {url}") from exc
-        raise AdapterError(f"HTTP {exc.code} fetching {url}") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise TransientAdapterError(f"Network error fetching {url}: {exc}") from exc
-
-
-def _parse_optional_iso(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    raw = value.strip()
-    if raw.endswith("Z"):
-        raw = raw[:-1] + "+00:00"
-    try:
-        dt = datetime.fromisoformat(raw)
-    except ValueError:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=UTC)
-    return ensure_utc(dt)
+__all__ = [
+    "DEFAULT_USER_AGENT",
+    "GREENHOUSE_BOARD_URL_TEMPLATE",
+    "GreenhouseCareerAdapter",
+    "HttpFetcher",
+    "default_http_fetch",
+]
 
 
 class GreenhouseCareerAdapter:
@@ -110,8 +83,20 @@ class GreenhouseCareerAdapter:
             external_id = str(ext_id).strip() if ext_id is not None else None
             title = item.get("title")
             canonical_url = item.get("absolute_url")
-            published_at = _parse_optional_iso(
+            published_at = parse_optional_datetime(
                 item.get("first_published") or item.get("updated_at")
+            )
+            summary = clean_html_text(item.get("content"))
+            raw_loc: str | None = None
+            loc_obj = item.get("location")
+            if isinstance(loc_obj, dict) and isinstance(loc_obj.get("name"), str):
+                raw_loc = loc_obj["name"]
+            elif isinstance(loc_obj, str):
+                raw_loc = loc_obj
+            default_loc = source.settings.get("default_location")
+            location = parse_location(
+                raw_loc,
+                default=default_loc if isinstance(default_loc, dict) else None,
             )
             raw_content = json.dumps(item, sort_keys=True, ensure_ascii=False)
             provenance: dict[str, Any] = {
@@ -131,6 +116,8 @@ class GreenhouseCareerAdapter:
                     observed_at=observed_at,
                     published_at=published_at,
                     title=str(title) if title else None,
+                    summary=summary,
+                    location=location,
                     raw_content=raw_content,
                     provenance=provenance,
                 )

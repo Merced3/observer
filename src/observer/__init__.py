@@ -3,6 +3,10 @@
 from observer.adapters import (
     AdapterError,
     GreenhouseCareerAdapter,
+    HackerNewsAdapter,
+    JsonFeedAdapter,
+    RedditAdapter,
+    RssAtomAdapter,
     SourceAdapter,
     SourceConfig,
     SourceRegistry,
@@ -14,6 +18,7 @@ from observer.api import create_app
 from observer.config import ObserverConfig
 from observer.models import (
     IngestResult,
+    Location,
     Observation,
     ObservationPage,
     SequencedObservation,
@@ -33,13 +38,18 @@ from observer.store import ObservationStore
 __all__ = [
     "AdapterError",
     "GreenhouseCareerAdapter",
+    "HackerNewsAdapter",
     "IngestResult",
+    "JsonFeedAdapter",
+    "Location",
     "Observation",
     "ObservationPage",
     "ObservationPoller",
     "ObservationStore",
     "ObserverConfig",
     "PollResult",
+    "RedditAdapter",
+    "RssAtomAdapter",
     "SequencedObservation",
     "SourceAdapter",
     "SourceConfig",

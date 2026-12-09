@@ -59,6 +59,57 @@ def compute_observation_id(dedupe_key: str) -> str:
     return f"obs_{digest[:32]}"
 
 
+_VALID_WORK_MODES = frozenset({"remote", "hybrid", "onsite"})
+
+
+@dataclass(frozen=True, slots=True)
+class Location:
+    """Structured, source-neutral geographic and work-mode metadata."""
+
+    raw: str | None = None
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    work_mode: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.work_mode is not None:
+            normalized = self.work_mode.strip().lower()
+            if normalized not in _VALID_WORK_MODES:
+                raise ValueError(
+                    f"work_mode must be one of {sorted(_VALID_WORK_MODES)}, got {self.work_mode!r}"
+                )
+            object.__setattr__(self, "work_mode", normalized)
+
+    def to_dict(self) -> dict[str, str | None]:
+        return {
+            "raw": self.raw,
+            "city": self.city,
+            "state": self.state,
+            "country": self.country,
+            "work_mode": self.work_mode,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> Location | None:
+        if not data or not isinstance(data, dict):
+            return None
+        raw = str(data["raw"]).strip() if data.get("raw") else None
+        city = str(data["city"]).strip() if data.get("city") else None
+        state = str(data["state"]).strip() if data.get("state") else None
+        country = str(data["country"]).strip() if data.get("country") else None
+        work_mode = str(data["work_mode"]).strip().lower() if data.get("work_mode") else None
+        if not any((raw, city, state, country, work_mode)):
+            return None
+        return cls(
+            raw=raw,
+            city=city,
+            state=state,
+            country=country,
+            work_mode=work_mode,
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class Observation:
     """A source-neutral record of something Observer saw at a point in time.
@@ -78,6 +129,8 @@ class Observation:
     raw_content: str
     content_hash: str
     provenance: dict[str, Any] = field(default_factory=dict)
+    summary: str | None = None
+    location: Location | None = None
 
     def __post_init__(self) -> None:
         if not self.source_type.strip():
@@ -114,6 +167,8 @@ class Observation:
         observed_at: datetime | None = None,
         published_at: datetime | None = None,
         title: str | None = None,
+        summary: str | None = None,
+        location: Location | None = None,
         provenance: dict[str, Any] | None = None,
     ) -> Observation:
         """Construct an Observation with deterministic `content_hash` and `id`."""
@@ -122,6 +177,7 @@ class Observation:
         clean_ext = external_id.strip() if external_id and external_id.strip() else None
         clean_url = canonical_url.strip() if canonical_url and canonical_url.strip() else None
         clean_title = title.strip() if title and title.strip() else None
+        clean_summary = summary.strip() if summary and summary.strip() else None
 
         obs_time = ensure_utc(observed_at) if observed_at is not None else datetime.now(UTC)
         pub_time = ensure_utc(published_at) if published_at is not None else None
@@ -146,6 +202,8 @@ class Observation:
             raw_content=raw_content,
             content_hash=content_hash,
             provenance=dict(provenance) if provenance is not None else {},
+            summary=clean_summary,
+            location=location,
         )
 
 
@@ -183,6 +241,8 @@ class SequencedObservation:
                 else None
             ),
             "title": obs.title,
+            "summary": obs.summary,
+            "location": obs.location.to_dict() if obs.location is not None else None,
             "raw_content": obs.raw_content,
             "content_hash": obs.content_hash,
             "provenance": obs.provenance,
