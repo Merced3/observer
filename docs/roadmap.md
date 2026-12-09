@@ -33,6 +33,11 @@ Update this file as capabilities ship and link the completed session logs.
   - Deploy long-running operation on the `opportunity-runner` VPS via `automation-harness` (systemd/Docker).
   - Verify restart recovery, clean shutdown, and neutral multi-consumer API access (not gated to `opportunity-runner`).
 
+- [x] **Session 05 — Rich Observation Fields (Location & Descriptions) & Broader Sources**
+  ([`05-rich-sources-location-and-descriptions.md`](session-prompts/05-rich-sources-location-and-descriptions.md))
+  - Add structured `location` (`city`, `state`, `country`, `work_mode`) and clean `summary` fields to `Observation` and `GET /v1/observations` with in-place SQLite migration.
+  - Add pluggable neutral adapters (`rss`, `reddit`, `hackernews`, `json_feed`) and disable corporate Greenhouse boards by default in live VPS config.
+
 ## Future / Deferred (only after Phase 1–2 prove value)
 
 - Additional source adapters (RSS/Atom, market/news feeds, events, freelance/communities).

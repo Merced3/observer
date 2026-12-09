@@ -1,7 +1,7 @@
 # Session: 05 — Rich Observation Fields (Location & Descriptions) & Broader Sources
 
 **Date:** 2026-12-09  
-**Status:** `in-progress`
+**Status:** `completed`
 
 ## Original Prompt (DO NOT EDIT — preserved for auditability)
 
@@ -49,9 +49,14 @@
 - `clean_html_text` calls `html.unescape` twice before stripping tags because Greenhouse and several RSS feeds double-encode HTML entities (e.g. `&lt;p&gt;`).
 
 ### Discoveries / Open Questions
-- Pending: commit, push to `origin/main`, deploy to `automations-opportunity-runner`, and verify `GET /v1/observations` live.
+- Reddit `.rss` endpoints returned HTTP 429/404 from the VPS datacenter IP (`automations-opportunity-runner`). Live VPS `sources.json` was configured with datacenter-friendly feeds (`hn_ask`, `hn_show`, `sanantonio_report`) with Greenhouse boards (`stripe`, `anthropic`) disabled by default.
 
 ### Verification
 - `python -m pytest -v` — 30 passed (offline).
 - `ruff check src tests` — All checks passed!
 - `git diff --check` — clean.
+- Live VPS deployment & verification on `automations-opportunity-runner` (`/opt/automations/observer`, `127.0.0.1:8765`):
+  - Pulled `90195ae`, updated `sources.json` (Greenhouse disabled, `hn_ask` + `hn_show` + `sanantonio_report` enabled), restarted `systemctl --user restart observer` -> `active`.
+  - In-place SQLite schema migration preserved all prior rows (`seq` continued cleanly through `1492+`).
+  - `GET /v1/observations?source_id=hn_ask&limit=2` returned clean HTML-stripped `summary` fields.
+  - `GET /v1/observations?source_id=sanantonio_report&limit=2` returned both populated structured `location` (`{"city": "San Antonio", "state": "TX", "country": "US", ...}`) and clean `summary` fields.
